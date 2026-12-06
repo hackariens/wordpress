@@ -1,0 +1,6 @@
+#!/usr/bin/env sh
+set -e
+
+echo "🔍 Running pre-commit checks..."
+task lint:all
+echo "✅ Pre-commit checks passed"

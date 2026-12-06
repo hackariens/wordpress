@@ -49,7 +49,7 @@ task create:apps
 ## Launch
 
 ``` sh
-task wordpress:exec
+task exec
 ```
 
 ## Author

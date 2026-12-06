@@ -19,7 +19,7 @@ vars:
   ENVIRONMENT: '{{.ENVIRONMENT | default "development"}}'
   STACK_NAME: '{{.STACK | default "wordpress"}}'
   FOLDERSQL: '{{.FOLDERSQL | default "database_init"}}'
-  FILESQL: '{{.FILESQL | default "dump.sql"}}'
+  FILESQL: '{{.FILESQL | default "01_wordpress.sql"}}'
   FOLDERLAMPY: '{{.FOLDERLAMPY | default "lampy"}}'
   SERVERNAME: '{{.SERVERNAME | default "wordpress.traefik.me"}}'
   DOCKERCOMPOSEFILE: '{{.DOCKERCOMPOSEFILE | default "docker-compose-lampy.yml"}}'
@@ -67,9 +67,9 @@ tasks:
     desc: "Crée le dossier apps avec une installation WordPress via Bedrock"
     silent: true
     cmds:
-    - docker run --rm -v $(pwd):/var/www -w /var/www $(awk '/www:/ {f=1} f && /image:/ {print $2; exit}' {{.DOCKERCOMPOSEFILE}}) composer create-project roots/bedrock apps --no-interaction
+    - '[ -d apps ] || docker run --rm -v $(pwd):/var/www -w /var/www $(awk ''/www:/ {f=1} f && /image:/ {print $2; exit}'' {{.DOCKERCOMPOSEFILE}}) composer create-project roots/bedrock apps --no-interaction'
 
-  wordpress:getapacheconf:
+  getapacheconf:
     desc: "Récupère la configuration Apache depuis l'image Docker"
     silent: true
     cmds:
@@ -92,7 +92,7 @@ tasks:
         SERVERNAME: "{{.SERVERNAME}}"
         APACHE_DOCUMENT_ROOT: "/var/www/web"
 
-  wordpress:copysql:
+  copysql:
     desc: "Copie le fichier SQL de dump dans le dossier wordpress"
     silent: true
     cmds:
@@ -102,7 +102,7 @@ tasks:
         DEST_DIR: "{{.FOLDERLAMPY}}/mariadb_init/"
         FORCE: true
 
-  wordpress:getpull-image:
+  getpull-image:
     desc: "Télécharge les images Docker définies dans le docker-compose.yml"
     silent: true
     cmds:
@@ -110,7 +110,7 @@ tasks:
       vars:
         COMPOSE_FILE: "{{.DOCKERCOMPOSEFILE}}"
 
-  wordpress:deploy:
+  deploy:
     desc: "Déploie les stacks Docker définies dans les fichiers docker-compose"
     silent: true
     cmds:
@@ -119,7 +119,7 @@ tasks:
         COMPOSE_FILE: "{{.DOCKERCOMPOSEFILE}}"
         STACK_NAME: "{{.STACK_NAME}}"
 
-  wordpress:waiting:
+  waiting:
     desc: "Attend que les services soient opérationnels"
     silent: true
     cmds:
@@ -128,7 +128,7 @@ tasks:
         CONTAINERS: "www"
         STACK_NAME: "{{.STACK_NAME}}"
 
-  wordpress:ls:
+  ls:
     desc: "Liste les stacks et services Docker"
     silent: true
     cmds:
@@ -136,28 +136,29 @@ tasks:
       vars:
         STACK_NAME: "{{.STACK_NAME}}"
 
-  wordpress:exec:
+  exec:
     desc: "Exécute une commande dans un conteneur en cours d'exécution"
     silent: true
     cmds:
-    - task: wordpress:copysql
-    - task: wordpress:getpull-image
-    - task: wordpress:getapacheconf
+    - task: copysql
+    - task: getpull-image
+    - task -d "{{.FOLDERLAMPY}}" sql FILE="mariadb_init/{{.FILESQL}}"
+    - task: getapacheconf
     - task: create:apps
-    - task: wordpress:deploy
-    - task: wordpress:waiting
-    - task: wordpress:ls
+    - task: deploy
+    - task: waiting
+    - task: ls
 
-  wordpress:bash:
+  bash:
     desc: "Ouvre un shell bash dans le conteneur www"
     silent: true
     cmds:
     - task: docker:stack:shell
       vars:
-        STACK_NAME: "wordpress"
+        STACK_NAME: "{{.PROJECT_NAME}}"
         SERVICE_NAME: "www"
 
-  wordpress:cmd-exec:
+  cmd-exec:
     desc: "Affiche les informations wordpress"
     silent: true
     vars:
@@ -165,7 +166,7 @@ tasks:
     cmds:
     - task: docker:stack:exec
       vars:
-        STACK_NAME: "wordpress"
+        STACK_NAME: "{{.PROJECT_NAME}}"
         SERVICE_NAME: "www"
         COMMAND: "{{.COMMAND}}"
         INTERACTIVE: "{{.INTERACTIVE}}"
@@ -176,7 +177,7 @@ tasks:
     vars:
       CMD: '{{.CMD | default ""}}'
     cmds:
-    - task: wordpress:cmd-exec
+    - task: cmd-exec
       vars:
         COMMAND: "composer {{.CMD}}"
 
@@ -243,3 +244,16 @@ tasks:
     - task: composer:exec
       vars:
         CMD: "install --no-progress --prefer-dist --optimize-autoloader --no-dev"
+
+  hooks:install:
+    desc: "Configure git to use the tracked .githooks directory"
+    cmds:
+    - git config core.hooksPath .githooks
+    - echo "✅ Git hooks installed (.githooks)"
+
+  remove:
+    desc: "Remove stack {{.PROJECT_NAME}}"
+    cmds:
+    - task: docker:stack:remove
+      vars:
+        STACK_NAME: "{{.PROJECT_NAME}}"
