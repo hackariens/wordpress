@@ -29,7 +29,7 @@ Bedrock app env: copy `.env.wordpress` to `apps/.env`, fill salt keys.
 
 - Lint all: `task lint:all`
 - Single linters: `task lint:yml`, `lint:md`, `lint:action`, `lint:docker`
-- Shell in www container: `task bash`
+- Shell in www container: `task shell`
 - Composer in container: `task composer:exec CMD="…"`
 - E2E: `npx cypress run` / `npx cypress open`
 - Release: `npm run release` (needs `main`, runs lint first)
