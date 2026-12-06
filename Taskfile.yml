@@ -24,7 +24,7 @@ vars:
   DOCKERCOMPOSEFILE: '{{.DOCKERCOMPOSEFILE | default "docker-compose-lampy.yml"}}'
 
 tasks:
-  cmd-exec:
+  cmd:
     desc: "Affiche les informations wordpress"
     silent: true
     vars:
@@ -43,7 +43,7 @@ tasks:
     vars:
       CMD: '{{.CMD | default ""}}'
     cmds:
-    - task: cmd-exec
+    - task: cmd
       vars:
         COMMAND: "composer {{.CMD}}"
 
@@ -146,6 +146,8 @@ tasks:
     desc: "Exécute une commande dans un conteneur en cours d'exécution"
     silent: true
     cmds:
+    - task: env:init
+    - task: env:validate
     - task: copysql
     - task: getpull-image
     - task: getapacheconf
